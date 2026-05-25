@@ -1,0 +1,35 @@
+# Phase 1+ song selection. Frozen for the entire project.
+# All clips are length=600 (30s at 0.05 control timestep), same training budget per song.
+
+training_songs:
+  S1:
+    name: Stay_1
+    note: "Sparser RH (~64% active), melodic — expected easier residual"
+  S2:
+    name: Petrunko_3
+    note: "Full two-hand busy; PianoMime original demo song"
+  S3:
+    name: ImagineDragons_1
+    note: "Rock-energy popular piece, full activity"
+
+# Five unseen test songs for generalist DP rollout (must NOT appear in training_songs).
+# All verified present in dataset/notes_test/.
+test_songs:
+  - Alone_1
+  - EyesClosed_1
+  - NoTimeToDie_1
+  - Paradise_1
+  - SomewhereOnlyWeKnow_1
+
+seeds: [42, 123, 2026]
+
+ppo:
+  max_steps: 1000000
+  num_envs: 16
+  n_steps: 512
+  warmstart_steps: 5000
+  total_iters: 100        # 100 iters x 16 envs x 512 n_steps = 819200 env steps
+  residual_factor: 0.03
+  frame_stack: 4
+  initial_lr: 3e-4
+  lr_decay_rate: 0.999

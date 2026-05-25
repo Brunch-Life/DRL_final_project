@@ -1,0 +1,31 @@
+# Datasets, checkpoints, training outputs — regenerate locally
+runs/
+downloads/
+envs/
+logs/
+
+# Videos & checkpoints
+*.mp4
+*.zip
+*.ckpt
+*.pt
+*.pth
+
+# Generated trajectory dumps
+*.npy
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+.venv/
+venv/
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
