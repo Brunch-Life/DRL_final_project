@@ -1,0 +1,5 @@
+remidi_root: /path/to/ReMIDI
+pianomime_root: /path/to/ReMIDI/external/pianomime
+resources_root: /path/to/ReMIDI/resources
+outputs_root: /path/to/ReMIDI/outputs
+python_bin: python

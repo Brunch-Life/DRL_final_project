@@ -1,0 +1,16 @@
+seed: 42
+num_envs: 16
+n_steps: 512
+total_iters: 2000
+save_every_iters: 100
+control_timestep: 0.05
+residual_factor: 0.05
+initial_lr: 0.0003
+lr_decay_rate: 0.999
+style_anneal_iters: 500
+style_weight_init: 1.0
+style_weight_final: 0.3
+residual_ramp_iters: 0
+residual_scale_init: 1.0
+residual_scale_final: 1.0
+

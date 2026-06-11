@@ -1,0 +1,9 @@
+dataset: dataset_ll_remidi_augmented.zarr
+norm_stats_dataset: dataset_ll.zarr
+init_ckpt: checkpoint_low_level.ckpt
+num_epochs: 200
+lr: 0.00001
+save_every: 25
+nproc_per_node: 4
+per_rank_batch_size: 64
+

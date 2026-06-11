@@ -1,0 +1,15 @@
+baseline:
+  smooth_key_reward: false
+  style_anneal_iters: 0
+  style_weight_init: 1.0
+  style_weight_final: 1.0
+
+remidi_smooth:
+  smooth_key_reward: true
+  style_anneal_iters: 500
+  style_weight_init: 1.0
+  style_weight_final: 0.3
+  residual_ramp_iters: 0
+  residual_scale_init: 1.0
+  residual_scale_final: 1.0
+
