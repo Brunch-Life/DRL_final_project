@@ -106,7 +106,7 @@ def get_env_no_residual(args, record_dir: Optional[Path] = None):
     env = wrappers.CanonicalSpecWrapper(env, clip=args.clip)
     env = wrappers.SinglePrecisionWrapper(env)
     env = wrappers.DmControlWrapper(env)
-    env = robopianist_wrappers.Dm2GymWrapper(env)
+    env = pianomime_wrappers.Dm2GymWrapper(env)
     return env
 
 
@@ -208,7 +208,7 @@ def get_env(args, record_dir: Optional[Path] = None):
     env = wrappers.CanonicalSpecWrapper(env, clip=args.clip)
     env = wrappers.SinglePrecisionWrapper(env)
     env = wrappers.DmControlWrapper(env)
-    env = robopianist_wrappers.Dm2GymWrapper(env)
+    env = pianomime_wrappers.Dm2GymWrapper(env)
     return env
 
 def make_envs(make_env_fn, rank, seed=0):
@@ -292,5 +292,5 @@ def get_env_multitask(args, task_names, record_dir: Optional[Path] = None):
     env = wrappers.CanonicalSpecWrapper(env, clip=args.clip)
     env = wrappers.SinglePrecisionWrapper(env)
     env = wrappers.DmControlWrapper(env)
-    env = robopianist_wrappers.Dm2GymWrapper(env)
+    env = pianomime_wrappers.Dm2GymWrapper(env)
     return env

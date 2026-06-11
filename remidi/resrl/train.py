@@ -30,7 +30,23 @@ def main() -> None:
 
     run_dir = paths.outputs_root / "resrl" / args.song_name / f"seed{args.seed}"
     run_dir.mkdir(parents=True, exist_ok=True)
-    trained_song_dir = paths.pianomime_root / "trained_songs" / args.song_name
+
+    runtime_dir = paths.outputs_root / "runtime" / "resrl" / args.song_name / f"seed{args.seed}"
+    runtime_dir.mkdir(parents=True, exist_ok=True)
+    dataset_target = require_path(
+        paths.resources_root / "pianomime_dataset" / "dataset",
+        "PianoMime dataset",
+    )
+    dataset_link = runtime_dir / "dataset"
+    if dataset_link.is_symlink():
+        if dataset_link.resolve() != dataset_target.resolve():
+            dataset_link.unlink()
+    elif dataset_link.exists():
+        raise RuntimeError(f"Runtime dataset path already exists and is not a symlink: {dataset_link}")
+    if not dataset_link.exists():
+        dataset_link.symlink_to(dataset_target, target_is_directory=True)
+
+    trained_song_dir = runtime_dir / "trained_songs" / args.song_name
     trained_song_dir.mkdir(parents=True, exist_ok=True)
 
     cmd = [
@@ -84,7 +100,7 @@ def main() -> None:
         env["CUDA_VISIBLE_DEVICES"] = args.gpu
         env["MUJOCO_EGL_DEVICE_ID"] = args.gpu
 
-    subprocess.run(cmd, cwd=paths.pianomime_root, env=env, check=True)
+    subprocess.run(cmd, cwd=runtime_dir, env=env, check=True)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ from pathlib import Path
 # Make pianomime imports work: add repo root + multi_task to sys.path
 REPO = Path(os.environ.get("PIANOMIME_ROOT", os.getcwd())).resolve()
 RESOURCES = Path(os.environ.get("REMIDI_RESOURCE_ROOT", REPO.parent / "resources")).resolve()
+DATASET = RESOURCES / "pianomime_dataset" / "dataset"
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "multi_task"))
 
@@ -80,8 +81,8 @@ def main():
     noise_pred_net.load_state_dict(state_dict)
 
     # Build env from pseudo HL trajectories
-    lh = np.load(REPO / "multi_task" / "trajectories" / f"{song}_left_hand_action_list.npy")
-    rh = np.load(REPO / "multi_task" / "trajectories" / f"{song}_right_hand_action_list.npy")
+    lh = np.load(DATASET / "high_level_trajectories" / f"{song}_left_hand_action_list.npy")
+    rh = np.load(DATASET / "high_level_trajectories" / f"{song}_right_hand_action_list.npy")
     max_steps = lh.shape[0]
     env = get_env_ll(
         task_name=song, enable_ik=False, lookahead=10,
@@ -153,6 +154,9 @@ def main():
     with open(out_dir / f"{song}_metrics.txt", "w") as fh:
         for k, v in m.items():
             fh.write(f"{k}: {v}\n")
+    videos = sorted(out_dir.glob("*.mp4"))
+    if videos:
+        print(f"Video: {videos[-1]}")
 
 
 if __name__ == "__main__":

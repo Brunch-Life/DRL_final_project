@@ -40,6 +40,9 @@ OUT_ROOT = OUTPUTS / "generated_datasets" / "low_level_dp_from_resrl"
 ROLLOUTS = OUT_ROOT / "rollouts"
 MANIFEST = OUT_ROOT / "manifest.csv"
 SOURCE_CHECK = OUT_ROOT / "dataset_ll_source_check.md"
+DATASET = RESOURCES / "pianomime_dataset" / "dataset"
+RESRL_RUNTIME = OUTPUTS / "runtime" / "resrl"
+REMIDI_PIANOMIME_EXT = ROOT / "remidi" / "pianomime_ext" / "single_task"
 SRC_ZARR = REPO / "dataset_ll.zarr"
 DST_ZARR = RESOURCES / "generated_datasets" / "dataset_ll_remidi_augmented.zarr"
 AE_CKPT = RESOURCES / "pianomime_checkpoints" / "checkpoint_ae.ckpt"
@@ -47,12 +50,28 @@ AE_CKPT = RESOURCES / "pianomime_checkpoints" / "checkpoint_ae.ckpt"
 CUSTOM_TASKS: list[str] = []
 
 
+def find_rl_actions(task: str) -> Path | None:
+    candidates = sorted(
+        RESRL_RUNTIME.glob(f"{task}/seed*/trained_songs/{task}/actions_{task}.npy"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    candidates.append(REPO / "trained_songs" / task / f"actions_{task}.npy")
+    for path in candidates:
+        if path.exists():
+            return path
+    return None
+
+
 def setup_repo_imports() -> None:
     os.environ.setdefault("MUJOCO_GL", "egl")
     os.environ.setdefault("JAX_PLATFORMS", "cpu")
     os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
-    os.chdir(REPO)
-    for path in [REPO / "single_task", REPO / "multi_task", REPO]:
+    os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+    runtime_cwd = OUTPUTS / "runtime" / "dp_data"
+    runtime_cwd.mkdir(parents=True, exist_ok=True)
+    os.chdir(runtime_cwd)
+    for path in [REPO, REPO / "multi_task", REPO / "single_task", REMIDI_PIANOMIME_EXT]:
         s = str(path)
         if s not in sys.path:
             sys.path.insert(0, s)
@@ -96,17 +115,21 @@ def load_selected_tasks(threshold: float, explicit_tasks: list[str], summary_csv
 
 def validate_inputs(tasks: list[dict]) -> list[str]:
     missing = []
+    for path in [SRC_ZARR, AE_CKPT, DATASET]:
+        if not path.exists():
+            missing.append(str(path))
     for item in tasks:
         task = item["task"]
         checks = [
-            REPO / "dataset" / "notes" / f"{task}.pkl",
-            REPO / "dataset" / "high_level_trajectories" / f"{task}_left_hand_action_list.npy",
-            REPO / "dataset" / "high_level_trajectories" / f"{task}_right_hand_action_list.npy",
-            REPO / "trained_songs" / task / f"actions_{task}.npy",
+            DATASET / "notes" / f"{task}.pkl",
+            DATASET / "high_level_trajectories" / f"{task}_left_hand_action_list.npy",
+            DATASET / "high_level_trajectories" / f"{task}_right_hand_action_list.npy",
         ]
         for path in checks:
             if not path.exists():
                 missing.append(str(path))
+        if find_rl_actions(task) is None:
+            missing.append(str(RESRL_RUNTIME / task / "seed*/trained_songs" / task / f"actions_{task}.npy"))
     return missing
 
 
@@ -126,10 +149,10 @@ def write_manifest(tasks: list[dict]) -> None:
                 "source": item["source"],
                 "final_f1": item["final_f1"],
                 "iter": item["iter"],
-                "notes": REPO / "dataset" / "notes" / f"{task}.pkl",
-                "left_demo": REPO / "dataset" / "high_level_trajectories" / f"{task}_left_hand_action_list.npy",
-                "right_demo": REPO / "dataset" / "high_level_trajectories" / f"{task}_right_hand_action_list.npy",
-                "rl_actions": REPO / "trained_songs" / task / f"actions_{task}.npy",
+                "notes": DATASET / "notes" / f"{task}.pkl",
+                "left_demo": DATASET / "high_level_trajectories" / f"{task}_left_hand_action_list.npy",
+                "right_demo": DATASET / "high_level_trajectories" / f"{task}_right_hand_action_list.npy",
+                "rl_actions": find_rl_actions(task),
                 "rollout_state": ROLLOUTS / f"{task}__state.npy",
                 "rollout_action": ROLLOUTS / f"{task}__action.npy",
             })
@@ -141,6 +164,7 @@ def write_source_check(tasks: list[dict]) -> None:
     ends = np.asarray(z["meta/episode_ends"][:], dtype=int)
     target_names = {item["task"] for item in tasks}
     roots = [
+        DATASET / "low_level_policies",
         REPO / "dataset" / "low_level_policies",
         ROOT / "downloads" / "extracted" / "dataset" / "low_level_policies",
     ]
@@ -191,9 +215,9 @@ def import_runtime_symbols():
     spec.loader.exec_module(mt_utils)
 
     from mujoco_utils import composer_utils
-    from robopianist.suite.tasks import piano_with_shadow_hands_res
-    from single_task.wrappers.deep_mimic import DeepMimicWrapper
-    from single_task.wrappers.residual import ResidualWrapper
+    import piano_with_shadow_hands_res
+    from wrappers.deep_mimic import DeepMimicWrapper
+    from wrappers.residual import ResidualWrapper
     import dm_env_wrappers as wrappers
     import goal_auto_encoder.network as ae_net
 
@@ -211,7 +235,7 @@ def load_encoder(ae_net, device: torch.device):
 
 def build_replay_env(task_name: str, residual_factor: float, runtime):
     _, composer_utils, piano_with_shadow_hands_res, DeepMimicWrapper, ResidualWrapper, wrappers, _ = runtime
-    with open(REPO / "dataset" / "notes" / f"{task_name}.pkl", "rb") as f:
+    with open(DATASET / "notes" / f"{task_name}.pkl", "rb") as f:
         note_traj = pickle.load(f)
     length = len(note_traj.notes) if hasattr(note_traj, "notes") else 600
     trim = False if length >= 600 or length < 500 else True
@@ -235,8 +259,8 @@ def build_replay_env(task_name: str, residual_factor: float, runtime):
     env = composer_utils.Environment(
         recompile_physics=False, task=task, strip_singleton_obs_buffer_dim=True
     )
-    lh = np.load(REPO / "dataset" / "high_level_trajectories" / f"{task_name}_left_hand_action_list.npy")
-    rh = np.load(REPO / "dataset" / "high_level_trajectories" / f"{task_name}_right_hand_action_list.npy")
+    lh = np.load(DATASET / "high_level_trajectories" / f"{task_name}_left_hand_action_list.npy")
+    rh = np.load(DATASET / "high_level_trajectories" / f"{task_name}_right_hand_action_list.npy")
     env = DeepMimicWrapper(
         env, demonstrations_lh=lh, demonstrations_rh=rh,
         remove_goal_observation=False, mimic_z_axis=False, n_steps_lookahead=0,
@@ -266,7 +290,10 @@ def collect_rollouts(tasks: list[dict], residual_factor: float, overwrite: bool)
             print(f"[{idx:02d}/{len(tasks)}] skip existing {task}", flush=True)
             continue
 
-        actions = np.load(REPO / "trained_songs" / task / f"actions_{task}.npy").astype(np.float32)
+        action_source = find_rl_actions(task)
+        if action_source is None:
+            raise FileNotFoundError(f"RL actions not found for {task}")
+        actions = np.load(action_source).astype(np.float32)
         env = build_replay_env(task, residual_factor, runtime)
         timestep = env.reset()
         states_404 = []

@@ -46,6 +46,8 @@ def parse_args():
                         help="Batch size per DDP rank. Global batch = this value * world_size.")
     parser.add_argument("--run-name-suffix", default=None,
                         help="Optional suffix appended to checkpoint run name.")
+    parser.add_argument("--max-train-steps", type=int, default=None,
+                        help="Optional smoke-test cap on optimizer steps across all epochs.")
     return parser.parse_args()
 
 
@@ -79,8 +81,9 @@ def main():
     out_dir = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Allow imports from single_task / multi_task.
-    repo = Path(os.getcwd())
+    # Allow imports from PianoMime's multi_task code while keeping the process cwd
+    # in a ReMIDI runtime/output directory.
+    repo = Path(os.environ.get("PIANOMIME_ROOT", os.getcwd())).resolve()
     sys.path.insert(0, str(repo))
     sys.path.insert(0, str(repo / "multi_task"))
 
@@ -92,6 +95,8 @@ def main():
         print(f"[DDP] world_size={world_size}, num_epochs={num_epochs}, dataset={dataset_path}")
         print(f"[DDP] lr={args.lr}, weight_decay={args.weight_decay}, save_every={args.save_every}")
         print(f"[DDP] per_rank_batch_size={args.per_rank_batch_size}")
+        if args.max_train_steps is not None:
+            print(f"[DDP] max_train_steps={args.max_train_steps}")
         if args.init_ckpt is not None:
             print(f"[DDP] init_ckpt={args.init_ckpt}")
         if args.norm_stats_dataset is not None:
@@ -109,14 +114,25 @@ def main():
 
     # Build dataset. If norm_stats_dataset is set, samples still come from
     # dataset_path, but min/max normalization follows the reference dataset.
-    dataset = RoboPianistDataset(
+    dataset_kwargs = dict(
         dataset_path=dataset_path,
         pred_horizon=pred_horizon,
         obs_horizon=obs_horizon,
         action_horizon=action_horizon,
         normalization=True,
-        stats_dataset_path=args.norm_stats_dataset,
     )
+    try:
+        dataset = RoboPianistDataset(
+            **dataset_kwargs,
+            stats_dataset_path=args.norm_stats_dataset,
+        )
+    except TypeError as exc:
+        if "stats_dataset_path" not in str(exc):
+            raise
+        if is_main and args.norm_stats_dataset is not None:
+            print("[DDP] warning: RoboPianistDataset does not support stats_dataset_path; "
+                  "using training dataset stats")
+        dataset = RoboPianistDataset(**dataset_kwargs)
 
     sampler = DistributedSampler(dataset, num_replicas=world_size, rank=rank,
                                   shuffle=True, drop_last=False)
@@ -154,6 +170,8 @@ def main():
 
     optimizer = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     total_steps = len(loader) * num_epochs
+    if args.max_train_steps is not None:
+        total_steps = max(1, min(total_steps, args.max_train_steps))
     lr_scheduler = get_scheduler(name="cosine", optimizer=optimizer,
                                   num_warmup_steps=0, num_training_steps=total_steps)
 
@@ -174,6 +192,8 @@ def main():
         print(f"[DDP] run_name={run_name}, len(loader)={len(loader)}, total_steps={total_steps}")
 
     t_start = time.time()
+    global_step = 0
+    stop_training = False
     for epoch in range(num_epochs):
         sampler.set_epoch(epoch)
         epoch_loss = []
@@ -197,8 +217,17 @@ def main():
             if is_main:
                 ema.step(net.module)
 
+            global_step += 1
             epoch_loss.append(loss.detach())
+            if is_main and args.max_train_steps is not None:
+                print(f"[step {global_step:4d}/{args.max_train_steps}] loss={loss.detach().item():.6f}")
+                sys.stdout.flush()
+            if args.max_train_steps is not None and global_step >= args.max_train_steps:
+                stop_training = True
+                break
 
+        if not epoch_loss:
+            break
         epoch_loss_t = torch.stack(epoch_loss).mean()
         dist.all_reduce(epoch_loss_t, op=dist.ReduceOp.AVG)
         if is_main:
@@ -210,6 +239,8 @@ def main():
                 save_path = out_dir / f"checkpoint_{run_name}_epoch{epoch+1:04d}.ckpt"
                 torch.save(ema_state, save_path)
                 print(f"[ckpt] saved {save_path}")
+        if stop_training:
+            break
 
     if is_main:
         ema_state = ema.averaged_model.state_dict()

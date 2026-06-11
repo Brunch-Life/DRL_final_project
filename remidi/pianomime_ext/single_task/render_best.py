@@ -22,6 +22,7 @@ def main():
     ap.add_argument("--residual-factor", type=float, default=0.05)
     ap.add_argument("--record-dir", required=True)
     ap.add_argument("--out", required=True, help="final mp4 path to copy the recording to")
+    ap.add_argument("--metrics-out", default=None, help="optional metrics text path")
     ap.add_argument("--use-note-trajectory", action="store_true")
     a = ap.parse_args()
 
@@ -62,6 +63,12 @@ def main():
     metrics = env.env.get_musical_metrics()
     video = Path(str(env.env.latest_filename))
     print("METRICS:", metrics)
+    metrics_out = Path(a.metrics_out) if a.metrics_out else Path(a.out).with_name(Path(a.out).stem + "_metrics.txt")
+    metrics_out.parent.mkdir(parents=True, exist_ok=True)
+    with metrics_out.open("w") as fh:
+        for key, value in metrics.items():
+            fh.write(f"{key}: {value}\n")
+    print("METRICS_OUT:", metrics_out)
     print("VIDEO_RAW:", video)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -32,8 +32,9 @@ ReMIDI is a course project built on top of [PianoMime](https://github.com/sNiper
 The repository is organized as a release-style project root. The upstream PianoMime repository is cloned under `external/pianomime/` and is not modified. Our code lives under `remidi/`, while user-facing commands live under `scripts/`.
 
 - Four public MIDI snippets under `resources/midi/`.
-- Five entry scripts for the main pipeline:
-  - `scripts/01_midi_to_resrl_data.sh`
+- Pipeline entry scripts:
+  - `scripts/01a_midi_to_resrl_data.sh`
+  - `scripts/01b_pkl_to_high_level.sh`
   - `scripts/02_train_resrl.sh`
   - `scripts/03_resrl_to_dp_data.sh`
   - `scripts/04_finetune_dp.sh`
@@ -107,14 +108,16 @@ or copy `configs/paths.example.yaml` to `configs/paths.local.yaml` as a local no
 
 ## Training & Evaluation
 
-The release pipeline has five stages. The example below uses `SecretBase`, but the same commands can be run with any MIDI snippet in `resources/midi/`, such as `HanairoNoSeishun.mid`, `Haruhikage.mid`, or `SeeYouAgain.mid`.
+The release pipeline has five top-level stages. The first preparation stage is split into `01a`, `01b`, and `01c` because PianoMime uses three distinct artifacts before residual-RL training: a note trajectory pkl, a high-level fingertip trajectory, and an optional low-level action rollout. The example below uses `SecretBase`, but the same commands can be run with any MIDI snippet in `resources/midi/`, such as `HanairoNoSeishun.mid`, `Haruhikage.mid`, or `SeeYouAgain.mid`.
 
-### 1. Prepare a MIDI Task
+### 1. Prepare Task Priors
 
-This step registers a MIDI snippet as a ReMIDI task input and writes a small manifest under `outputs/tasks/<song-name>/`. If the MIDI contains a long song, `--start` and `--duration` can be used to select a shorter segment.
+#### 01a. MIDI to Note Pkl
+
+This substep registers a MIDI snippet as a ReMIDI task input, writes a small manifest under `outputs/tasks/<song-name>/`, and exports a PianoMime-compatible note trajectory pkl under `resources/pianomime_dataset/dataset/notes/`. If the MIDI contains a long song, `--start` and `--duration` can be used to select a shorter segment.
 
 ```bash
-bash scripts/01_midi_to_resrl_data.sh \
+bash scripts/01a_midi_to_resrl_data.sh \
   --midi resources/midi/SecretBase.mid \
   --song-name SecretBase
 ```
@@ -125,6 +128,46 @@ Important parameters:
 - `--song-name`: task identifier reused by later steps. Keep it short and avoid spaces.
 - `--start`: optional start time in seconds.
 - `--duration`: optional segment duration in seconds.
+
+Expected output:
+
+```text
+resources/pianomime_dataset/dataset/notes/SecretBase.pkl
+```
+
+#### 01b. Note Pkl to High-Level Trajectory
+
+This substep runs PianoMime's high-level diffusion policy from the note pkl and saves fingertip demonstration trajectories. These files are the demonstrations consumed by the current residual-RL environment through the DeepMimic and Residual wrappers.
+
+```bash
+bash scripts/01b_pkl_to_high_level.sh \
+  --song-name SecretBase \
+  --gpu 0
+```
+
+Important parameters:
+
+- `--song-name`: task identifier prepared by `01a`.
+- `--gpu`: optional GPU id for MuJoCo/Torch execution.
+
+Expected outputs:
+
+```text
+resources/pianomime_dataset/dataset/high_level_trajectories/SecretBase_left_hand_action_list.npy
+resources/pianomime_dataset/dataset/high_level_trajectories/SecretBase_right_hand_action_list.npy
+```
+
+#### 01c. High-Level Trajectory to Low-Level Actions
+
+This substep should run the official low-level diffusion policy, or a fine-tuned low-level diffusion policy, conditioned on the high-level fingertip trajectory and save the resulting low-level action rollout. The expected action array shape is `(T, 47)`.
+
+Expected output:
+
+```text
+resources/pianomime_dataset/dataset/low_level_policies/SecretBase/actions_SecretBase.npy
+```
+
+Note: the current residual-RL training code does not yet use the low-level action rollout from `01c` as its prior. Residual-RL still uses the high-level fingertip trajectory from `01b` and computes the prior action online through the existing IK-based residual wrapper. We plan to support starting residual-RL from low-level DP actions in a future iteration so the pipeline can form an iterative loop, but that mode is not implemented in this release.
 
 ### 2. Train the Residual-RL Expert
 

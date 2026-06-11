@@ -1,6 +1,11 @@
 diffusers==0.11.1
 dm_env_wrappers==0.0.13
 gymnasium==0.29.1
+huggingface-hub==0.25.2
+orbax-checkpoint==0.4.8
+flax==0.7.5
+jaxlib==0.4.23
+jax==0.4.23
 mido>=1.3.0
 mujoco==3.0.0
 mujoco-utils==0.0.6
@@ -11,7 +16,8 @@ pyFluidSynth==1.3.2
 qpsolvers==4.0.1
 quadprog==0.1.11
 stable_baselines3==2.1.0
-torch>=2.0
+tensorboard
+torch==2.8.0
 tqdm
 tyro==0.5.12
 wandb
