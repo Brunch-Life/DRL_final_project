@@ -9,23 +9,33 @@ ReMIDI is a course project built on top of [PianoMime](https://github.com/sNiper
 <table>
   <tr>
     <td align="center" width="25%">
-      <video src="paper_materials/videos/phase8_SecretBase_seed2026_final_iter2000.mp4" controls width="100%"></video>
+      <a href="paper_materials/videos/phase8_SecretBase_seed2026_final_iter2000.mp4">
+        <img src="paper_materials/gifs/SecretBase.gif" width="100%" alt="Secret Base demo">
+      </a>
       <br><sub>Secret Base</sub>
     </td>
     <td align="center" width="25%">
-      <video src="paper_materials/videos/phase8_HanairoNoSeishun_seed2026_final_iter2000.mp4" controls width="100%"></video>
+      <a href="paper_materials/videos/phase8_HanairoNoSeishun_seed2026_final_iter2000.mp4">
+        <img src="paper_materials/gifs/HanairoNoSeishun.gif" width="100%" alt="Hanairo No Seishun demo">
+      </a>
       <br><sub>Hanairo No Seishun</sub>
     </td>
     <td align="center" width="25%">
-      <video src="paper_materials/videos/phase8_SeeYouAgain_seed2026_final_iter2000.mp4" controls width="100%"></video>
+      <a href="paper_materials/videos/phase8_SeeYouAgain_seed2026_final_iter2000.mp4">
+        <img src="paper_materials/gifs/SeeYouAgain.gif" width="100%" alt="See You Again demo">
+      </a>
       <br><sub>See You Again</sub>
     </td>
     <td align="center" width="25%">
-      <video src="paper_materials/videos/phase8_Haruhikage_seed2026_final_iter2000.mp4" controls width="100%"></video>
+      <a href="paper_materials/videos/phase8_Haruhikage_seed2026_final_iter2000.mp4">
+        <img src="paper_materials/gifs/Haruhikage.gif" width="100%" alt="Haruhikage demo">
+      </a>
       <br><sub>Haruhikage</sub>
     </td>
   </tr>
 </table>
+
+Click a preview to open the original MP4 with audio.
 
 ## Overview
 
